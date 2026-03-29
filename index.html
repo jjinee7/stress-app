@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스트레스 자가 진단</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f9f8f6;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem 4rem;
+      color: #1a1a1a;
+    }
+    .wrap { width: 100%; max-width: 560px; }
+    .header { margin-bottom: 2rem; }
+    .header h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+    .header p { font-size: 14px; color: #666; line-height: 1.6; }
+
+    .progress-bar-bg { height: 3px; background: #e0dfe0; border-radius: 2px; margin-bottom: 2rem; }
+    .progress-bar-fill { height: 3px; border-radius: 2px; background: #7F77DD; transition: width 0.4s ease; }
+
+    .question-num { font-size: 12px; color: #7F77DD; font-weight: 600; margin-bottom: 6px; letter-spacing: 0.02em; }
+    .question-label { font-size: 16px; font-weight: 500; color: #1a1a1a; margin-bottom: 1.2rem; line-height: 1.6; }
+
+    .options { display: flex; flex-direction: column; gap: 8px; }
+    .option-btn {
+      text-align: left;
+      background: #fff;
+      border: 1px solid #e4e4e4;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 14px;
+      color: #1a1a1a;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: inherit;
+    }
+    .option-btn:hover { border-color: #b0aae8; background: #f5f4fe; }
+    .option-btn.selected { border-color: #7F77DD; background: #EEEDFE; color: #3C3489; }
+    .dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 1.5px solid #ccc; flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .option-btn.selected .dot { background: #7F77DD; border-color: #7F77DD; }
+
+    .nav {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-top: 2rem;
+    }
+    .nav-btn {
+      padding: 10px 24px; border-radius: 10px; font-size: 14px;
+      cursor: pointer; border: 1px solid #ddd; background: #fff;
+      color: #444; transition: background 0.15s; font-family: inherit;
+    }
+    .nav-btn:hover { background: #f5f5f5; }
+    .nav-btn.primary { background: #7F77DD; color: #fff; border-color: #7F77DD; }
+    .nav-btn.primary:hover { background: #534AB7; border-color: #534AB7; }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+    .step-indicator { font-size: 13px; color: #999; }
+
+    /* Result */
+    .score-circle-wrap { display: flex; flex-direction: column; align-items: center; margin: 1.5rem 0 1.8rem; }
+    .score-circle {
+      width: 140px; height: 140px; border-radius: 50%;
+      border: 3px solid #7F77DD;
+      background: #EEEDFE;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .score-num { font-size: 40px; font-weight: 600; color: #3C3489; }
+    .score-max { font-size: 13px; color: #7F77DD; margin-top: 2px; }
+    .level-badge {
+      margin-top: 14px; padding: 6px 22px;
+      border-radius: 20px; font-size: 14px; font-weight: 600;
+    }
+    .level-low    { background: #EAF3DE; color: #27500A; }
+    .level-mid    { background: #FAEEDA; color: #633806; }
+    .level-high   { background: #FAECE7; color: #4A1B0C; }
+    .level-severe { background: #FCEBEB; color: #501313; }
+
+    .result-desc {
+      font-size: 14px; color: #555; line-height: 1.75;
+      text-align: center; margin-bottom: 2rem;
+    }
+    .categories {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 10px; margin-bottom: 2rem;
+    }
+    .cat-card { background: #f5f4f2; border-radius: 10px; padding: 14px; }
+    .cat-title { font-size: 12px; color: #888; margin-bottom: 8px; }
+    .cat-bar-bg { height: 4px; background: #e0dfe0; border-radius: 2px; margin-bottom: 7px; }
+    .cat-bar-fill { height: 4px; border-radius: 2px; transition: width 0.5s ease; }
+    .cat-score { font-size: 13px; font-weight: 600; color: #333; }
+
+    .restart-btn {
+      width: 100%; padding: 13px; border-radius: 10px;
+      border: 1px solid #ddd; background: #fff;
+      font-size: 14px; color: #666; cursor: pointer; font-family: inherit;
+    }
+    .restart-btn:hover { background: #f5f5f5; }
+
+    @media (max-width: 400px) {
+      .categories { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const questions = [
+  { id: 1, cat: '신체', text: '최근 두통, 소화불량, 근육 긴장 등 신체 증상이 자주 있나요?' },
+  { id: 2, cat: '수면', text: '잠들기 어렵거나 자다가 자주 깨는 편인가요?' },
+  { id: 3, cat: '감정', text: '사소한 일에도 짜증이 나거나 감정 기복이 있나요?' },
+  { id: 4, cat: '집중', text: '집중하기 어렵고 업무나 학업 효율이 떨어진 것 같나요?' },
+  { id: 5, cat: '감정', text: '미래에 대한 불안함이나 걱정이 머릿속을 많이 차지하나요?' },
+  { id: 6, cat: '관계', text: '사람들과 어울리기 귀찮거나 혼자 있고 싶은 기분이 드나요?' },
+  { id: 7, cat: '신체', text: '식욕이 지나치게 늘거나 줄었나요?' },
+  { id: 8, cat: '수면', text: '충분히 잔 것 같은데도 피로감이 가시지 않나요?' },
+  { id: 9, cat: '집중', text: '해야 할 일을 자꾸 미루거나 의욕이 없다고 느끼나요?' },
+  { id: 10, cat: '관계', text: '다른 사람의 말이나 행동이 유독 신경 쓰이거나 상처받나요?' },
+];
+const optionLabels = ['전혀 없다', '가끔 있다', '자주 있다', '거의 매일 있다'];
+const catColors = { '신체': '#7F77DD', '수면': '#1D9E75', '감정': '#D4537E', '집중': '#BA7517', '관계': '#378ADD' };
+
+let current = 0;
+let answers = new Array(questions.length).fill(null);
+let showResult = false;
+
+function getScore() { return answers.reduce((s, a) => s + (a !== null ? a : 0), 0); }
+
+function getCatScores() {
+  const cats = ['신체', '수면', '감정', '집중', '관계'];
+  const result = {};
+  cats.forEach(c => {
+    const qs = questions.filter(q => q.cat === c);
+    const total = qs.reduce((s, q) => s + (answers[questions.indexOf(q)] ?? 0), 0);
+    result[c] = { score: total, max: qs.length * 3 };
+  });
+  return result;
+}
+
+function getLevel(score) {
+  if (score <= 7)  return { label: '낮음',     cls: 'level-low',    desc: '현재 스트레스 수준이 낮습니다. 좋은 컨디션을 유지하고 있어요.' };
+  if (score <= 15) return { label: '보통',     cls: 'level-mid',    desc: '일상적인 스트레스가 있지만 관리 가능한 수준입니다. 충분한 휴식을 취해 보세요.' };
+  if (score <= 22) return { label: '높음',     cls: 'level-high',   desc: '스트레스가 상당히 쌓여 있습니다. 자신을 위한 회복 시간이 꼭 필요해요.' };
+  return             { label: '매우 높음', cls: 'level-severe', desc: '심각한 수준의 스트레스입니다. 전문가 상담을 고려해 보세요.' };
+}
+
+function renderQuestion() {
+  const q = questions[current];
+  const progress = (current / questions.length) * 100;
+  document.getElementById('app').innerHTML = `
+    <div class="wrap">
+      <div class="header">
+        <h1>스트레스 자가 진단</h1>
+        <p>최근 1~2주간의 상태를 기준으로 답해주세요.</p>
+      </div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${progress}%"></div></div>
+      <div class="question-num">Q${q.id} / ${questions.length} &middot; ${q.cat}</div>
+      <div class="question-label">${q.text}</div>
+      <div class="options">
+        ${optionLabels.map((opt, i) => `
+          <button class="option-btn ${answers[current] === i ? 'selected' : ''}" onclick="select(${i})">
+            <span class="dot"></span>${opt}
+          </button>`).join('')}
+      </div>
+      <div class="nav">
+        <button class="nav-btn" onclick="prev()" ${current === 0 ? 'disabled' : ''}>이전</button>
+        <span class="step-indicator">${current + 1} / ${questions.length}</span>
+        ${current === questions.length - 1
+          ? `<button class="nav-btn primary" onclick="finish()" ${answers[current] === null ? 'disabled' : ''}>결과 보기</button>`
+          : `<button class="nav-btn primary" onclick="next()" ${answers[current] === null ? 'disabled' : ''}>다음</button>`
+        }
+      </div>
+    </div>`;
+}
+
+function renderResult() {
+  const score = getScore();
+  const max = questions.length * 3;
+  const level = getLevel(score);
+  const catScores = getCatScores();
+  document.getElementById('app').innerHTML = `
+    <div class="wrap">
+      <div class="header">
+        <h1>진단 결과</h1>
+        <p>최근 1~2주 기준 스트레스 수준입니다.</p>
+      </div>
+      <div class="score-circle-wrap">
+        <div class="score-circle">
+          <span class="score-num">${score}</span>
+          <span class="score-max">/ ${max}점</span>
+        </div>
+        <span class="level-badge ${level.cls}">${level.label}</span>
+      </div>
+      <p class="result-desc">${level.desc}</p>
+      <div class="categories">
+        ${Object.entries(catScores).map(([cat, val]) => {
+          const pct = Math.round((val.score / val.max) * 100);
+          return `
+          <div class="cat-card">
+            <div class="cat-title">${cat}</div>
+            <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%; background:${catColors[cat]};"></div></div>
+            <div class="cat-score">${val.score} / ${val.max}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <button class="restart-btn" onclick="restart()">다시 진단하기</button>
+    </div>`;
+}
+
+function select(i) { answers[current] = i; renderQuestion(); }
+function next()   { if (current < questions.length - 1) { current++; renderQuestion(); } }
+function prev()   { if (current > 0) { current--; renderQuestion(); } }
+function finish() { showResult = true; renderResult(); }
+function restart(){ current = 0; answers = new Array(questions.length).fill(null); showResult = false; renderQuestion(); }
+
+renderQuestion();
+</script>
+</body>
+</html>
